@@ -1,11 +1,21 @@
-# دفتر المحل
+# Dafter Al-Mahal · دفتر المحل
 
-نسخة من الملفات المنشورة على: https://dafter-almahal.surge.sh
+Arabic RTL shop ledger on Supabase: products, stock, sales and shipping in one place, shared between two accounts so both see the same numbers.
 
-التحميل اتعمل يوم 7 ديسمبر 2026 من نفس الموقع الشغّال. الملفات هنا هي اللي المتصفح بيحمّلها فعلًا، من غير أي تعديل.
+![Dafter Al-Mahal · دفتر المحل preview](docs/preview.png)
 
-دفتر حسابات المحل مبني على Supabase. ملف config.js فيه رابط المشروع، والمفتاح اتشال قبل النشر (شوف config.example.js).
+**Live:** https://dafter-almahal.vercel.app
 
-## ملاحظات
-- الموقع ده نسخة ثابتة. أي تعديل في الملفات دي مش بيتنشر على الموقع لوحده.
-- لو عايز تشغّله محليًا: افتح index.html في المتصفح، أو شغّل سيرفر محلي في نفس الفولدر.
+## What it does
+
+- Products, stock and prices
+- Sales and shipping records
+- Two accounts sharing one dataset
+
+## Stack
+
+`HTML/CSS/JavaScript` · `Supabase`
+
+## Notes
+
+This repo holds the files exactly as published. `config.js` keeps the Supabase project URL; the key is stripped (see `config.example.js`).
