@@ -305,7 +305,7 @@ async function vAccount() {
       const up = await sb.auth.updateUser({ password: np });
       if (up.error) return show(pwErr(up.error.message));
       $('#pf').reset();
-      show('تم تغيير كلمة السر ✓ استخدم الجديدة في الدخول من المرة الجاية');
+      show('تم تغيير كلمة السر ✓ استخدم الجديدة في الدخول من المرة الجاية', true);
       toast('اتغيّرت كلمة السر ✓');
     } catch (err) {
       show(pwErr(err && err.message));
