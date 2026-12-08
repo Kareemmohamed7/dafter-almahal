@@ -30,11 +30,11 @@ const db = {
 async function loadBase() { [state.products, state.customers] = await Promise.all([db.products(), db.customers()]); }
 
 /* ---------- shell ---------- */
-const NAV = [['home', 'الرئيسية'], ['sale', 'بيع سريع'], ['products', 'المنتجات والمخزون'], ['orders', 'الطلبات والشحن'], ['customers', 'العملاء'], ['reports', 'التقارير']];
-const TABS = [['home', 'الرئيسية'], ['sale', 'بيع'], ['products', 'المنتجات'], ['orders', 'الطلبات'], ['customers', 'العملاء'], ['reports', 'التقارير']];
+const NAV = [['home', 'الرئيسية'], ['sale', 'بيع سريع'], ['products', 'المنتجات والمخزون'], ['orders', 'الطلبات والشحن'], ['customers', 'العملاء'], ['reports', 'التقارير'], ['account', 'الحساب']];
+const TABS = [['home', 'الرئيسية'], ['sale', 'بيع'], ['products', 'المنتجات'], ['orders', 'الطلبات'], ['customers', 'العملاء'], ['reports', 'التقارير'], ['account', 'الحساب']];
 function shell(route) {
   const links = NAV.map(([k, t]) => `<a class="nav ${route === k ? 'on' : ''}" href="#/${k}">${t}</a>`).join('');
-  const userBox = `<div class="user">${esc(state.user.email)}<br><span style="color:#9fb0d0">صلاحيات كاملة · متزامن ✓</span><br><a onclick="logout()">تسجيل خروج</a></div>`;
+  const userBox = `<div class="user">${esc(state.user.email)}<br><span style="color:#9fb0d0">صلاحيات كاملة · متزامن ✓</span><br><a href="#/account" onclick="closeDrawer()">تغيير كلمة السر</a> · <a onclick="logout()">تسجيل خروج</a></div>`;
   $('#side').innerHTML = `<div class="logo">دفتر المحل<small>${esc(CFG.shopName)}</small></div>` + links + userBox;
   $('#drw').innerHTML = `<button id="mc" type="button" aria-label="إغلاق القائمة">✕</button><div class="logo">دفتر المحل<small>${esc(CFG.shopName)}</small></div>` + links + userBox;
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<a class="${route === k ? 'on' : ''}" href="#/${k}">${t}</a>`).join('');
@@ -70,7 +70,7 @@ window.addEventListener('hashchange', () => state.user && route());
 async function route() {
   const [, r = 'home', arg] = location.hash.split('/'); const k = NAV.some(n => n[0] === r) || r === 'invoice' ? r : 'home';
   shell(k === 'invoice' ? 'orders' : k); closeDrawer(); $('#main').innerHTML = '<div class="sub">بيحمّل...</div>';
-  await safe(() => ({ home: vHome, sale: vSale, products: vProducts, orders: vOrders, customers: vCustomers, reports: vReports, invoice: () => vInvoice(arg) })[k]());
+  await safe(() => ({ home: vHome, sale: vSale, products: vProducts, orders: vOrders, customers: vCustomers, reports: vReports, account: vAccount, invoice: () => vInvoice(arg) })[k]());
   window.scrollTo(0, 0);
 }
 
@@ -253,5 +253,66 @@ async function vReports() {
 window.setRng = k => { rng = k; route(); };
 window.exportCsv = () => { const rows = [['رقم الطلب', 'التاريخ', 'العميل', 'الموبايل', 'الإجمالي', 'الربح', 'الحالة']].concat((window._rep || []).map(o => [o.num, new Date(o.created_at).toLocaleString('en-GB'), o.customer_name, o.phone, o.total, o.profit, STATUS[o.status][0]]));
   const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'تقرير-المبيعات.csv'; a.click(); };
+
+/* ---------- account / change password ---------- */
+const PW_MIN = 6;
+function pwErr(m) {
+  const s = String(m || '');
+  if (/at least .* character|Password should be at least/i.test(s)) return `كلمة السر الجديدة قصيرة، لازم ${num(PW_MIN)} حروف على الأقل`;
+  if (/different from the old|should be different/i.test(s)) return 'كلمة السر الجديدة لازم تكون مختلفة عن القديمة';
+  if (/weak|should contain at least one character of each|pwned|leaked/i.test(s)) return 'كلمة السر ضعيفة، خليها أصعب شوية (حروف كبيرة وصغيرة وأرقام)';
+  if (/Failed to fetch|NetworkError/i.test(s)) return 'مفيش نت أو السيرفر مش بيرد';
+  if (/Auth session missing|not authenticated|JWT/i.test(s)) return 'الجلسة انتهت، اعمل خروج وادخل تاني';
+  return 'مش قادر أغيّر كلمة السر دلوقتي، جرب تاني';
+}
+async function vAccount() {
+  const u = state.user || {};
+  const last = u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString('en-GB') : null;
+  $('#main').innerHTML = `<div class="head"><div><h1>الحساب</h1><div class="sub">بياناتك وتغيير كلمة السر</div></div></div>
+  <div class="row">
+    <div class="box grow"><h2>بيانات الحساب</h2>
+      <table><tr><th>الإيميل</th><td dir="ltr" style="text-align:right">${esc(u.email || '')}</td></tr>
+      <tr><th>الصلاحيات</th><td>صلاحيات كاملة · متزامن ✓</td></tr>
+      ${last ? `<tr><th>آخر دخول</th><td dir="ltr" style="text-align:right">${esc(last)}</td></tr>` : ''}</table>
+      <div class="sub" style="margin:12px 0 0">تغيير كلمة السر بيخص الحساب ده بس. لو دخلت من جهاز تاني هتحتاج كلمة السر الجديدة.</div>
+    </div>
+    <div class="box grow"><h2>تغيير كلمة السر</h2>
+      <form id="pf">
+        <label for="cp">كلمة السر الحالية</label>
+        <input id="cp" type="password" autocomplete="current-password" required dir="ltr" style="text-align:right">
+        <label for="np">كلمة السر الجديدة</label>
+        <input id="np" type="password" autocomplete="new-password" required dir="ltr" style="text-align:right">
+        <label for="n2">تأكيد كلمة السر الجديدة</label>
+        <input id="n2" type="password" autocomplete="new-password" required dir="ltr" style="text-align:right">
+        <div class="err" id="pe" role="status" aria-live="polite"></div>
+        <button class="btn o" id="pb" type="submit" style="padding:12px;width:100%">حفظ كلمة السر الجديدة</button>
+        <div class="sub" style="margin:10px 0 0;text-align:center">${num(PW_MIN)} حروف على الأقل · هتفضل داخل بالحساب بعد التغيير</div>
+      </form>
+    </div>
+  </div>`;
+  const show = (msg, ok) => { const el = $('#pe'); el.textContent = msg; el.style.color = ok ? 'var(--g)' : 'var(--r)'; };
+  $('#pf').onsubmit = async e => {
+    e.preventDefault();
+    const cur = $('#cp').value, np = $('#np').value, n2 = $('#n2').value, btn = $('#pb');
+    show('');
+    if (np.length < PW_MIN) return show(`كلمة السر الجديدة قصيرة، لازم ${num(PW_MIN)} حروف على الأقل`);
+    if (np !== n2) return show('كلمة السر الجديدة وتأكيدها مش زي بعض');
+    if (np === cur) return show('كلمة السر الجديدة لازم تكون مختلفة عن الحالية');
+    btn.disabled = true; btn.textContent = 'بيتحقق...';
+    try {
+      const r = await sb.auth.signInWithPassword({ email: u.email, password: cur });
+      if (r.error) return show('كلمة السر الحالية غلط');
+      const up = await sb.auth.updateUser({ password: np });
+      if (up.error) return show(pwErr(up.error.message));
+      $('#pf').reset();
+      show('تم تغيير كلمة السر ✓ استخدم الجديدة في الدخول من المرة الجاية');
+      toast('اتغيّرت كلمة السر ✓');
+    } catch (err) {
+      show(pwErr(err && err.message));
+    } finally {
+      btn.disabled = false; btn.textContent = 'حفظ كلمة السر الجديدة';
+    }
+  };
+}
 
 if (!window.__noBoot) boot();
